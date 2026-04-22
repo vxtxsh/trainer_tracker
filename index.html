@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Trainer Hours Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --cream:#FAFAF7;
+  --white:#FFFFFF;
+  --sand:#F2F0EA;
+  --sand2:#E8E5DC;
+  --border:#DDD9CE;
+  --border2:#C8C3B5;
+  --text:#1A1916;
+  --text2:#5A5750;
+  --text3:#8A857A;
+  --accent:#2B5CE6;
+  --accent-light:#EEF2FD;
+  --accent-mid:#BBCBF8;
+  --green:#1A7A4A;
+  --green-light:#E8F5EE;
+  --amber:#B85C00;
+  --amber-light:#FEF3E2;
+  --red:#C0392B;
+  --red-light:#FDECEA;
+  --purple:#5B3DB8;
+  --purple-light:#EEE9FB;
+  --teal:#0F7B6C;
+  --teal-light:#E4F5F3;
+  --r:10px;--r-lg:14px;--r-xl:18px;
+  --shadow:0 1px 3px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.04);
+  --shadow-md:0 2px 8px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--cream);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;line-height:1.6}
+body{min-height:100vh;background:var(--cream)}
+
+/* ── Layout ── */
+.app-shell{display:flex;min-height:100vh}
+.sidebar{width:220px;flex-shrink:0;background:var(--white);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:0}
+.sidebar-logo{padding:22px 20px 16px;border-bottom:1px solid var(--border)}
+.logo-mark{display:flex;align-items:center;gap:9px}
+.logo-icon{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:18px;height:18px}
+.logo-text{font-size:14px;font-weight:600;color:var(--text);letter-spacing:-.3px}
+.logo-sub{font-size:11px;color:var(--text3);margin-top:1px}
+.sidebar-nav{flex:1;padding:14px 10px}
+.nav-label{font-size:10.5px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;padding:0 10px;margin:10px 0 5px}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--text2);font-size:13px;font-weight:500;transition:all .15s;margin-bottom:2px;border:none;background:none;width:100%;text-align:left}
+.nav-item svg{width:16px;height:16px;flex-shrink:0;opacity:.7}
+.nav-item:hover{background:var(--sand);color:var(--text)}
+.nav-item.active{background:var(--accent-light);color:var(--accent);font-weight:600}
+.nav-item.active svg{opacity:1}
+.sidebar-footer{padding:14px 10px;border-top:1px solid var(--border)}
+.main{flex:1;overflow-y:auto;background:var(--cream)}
+.topbar{background:var(--white);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.topbar-title{font-size:16px;font-weight:600;color:var(--text);letter-spacing:-.3px}
+.topbar-sub{font-size:12px;color:var(--text3);margin-top:1px}
+.topbar-actions{display:flex;gap:8px;align-items:center}
+.content{padding:24px 28px;max-width:1100px}
+
+/* ── Pages ── */
+.page{display:none}.page.active{display:block}
+
+/* ── Cards ── */
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:13px;border-bottom:1px solid var(--sand)}
+.card-title{font-size:14px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:7px}
+.card-title svg{width:15px;height:15px;color:var(--accent);opacity:.8}
+.card-sub{font-size:12px;color:var(--text3);margin-top:2px}
+
+/* ── Stats Row ── */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:18px}
+.stat-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;box-shadow:var(--shadow)}
+.stat-label{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.stat-value{font-size:26px;font-weight:600;color:var(--text);letter-spacing:-.5px;line-height:1}
+.stat-card.accent{background:var(--accent-light);border-color:var(--accent-mid)}
+.stat-card.accent .stat-value{color:var(--accent)}
+.stat-card.green{background:var(--green-light);border-color:#B0DCBF}
+.stat-card.green .stat-value{color:var(--green)}
+
+/* ── Form Elements ── */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group label{font-size:11.5px;font-weight:600;color:var(--text2);letter-spacing:.01em}
+.form-group label span{color:var(--red);margin-left:2px}
+.form-input,.form-select{font-family:'DM Sans',sans-serif;font-size:13px;padding:8px 11px;border:1.5px solid var(--border2);border-radius:var(--r);background:var(--white);color:var(--text);width:100%;transition:border-color .15s,box-shadow .15s;outline:none}
+.form-input:focus,.form-select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,92,230,.1)}
+.form-input::placeholder{color:var(--text3)}
+.form-group.full{grid-column:1/-1}
+
+/* ── Buttons ── */
+.btn{font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;padding:8px 14px;border-radius:var(--r);border:1.5px solid transparent;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:#1E4DD4;border-color:#1E4DD4}
+.btn-success{background:var(--green);border-color:var(--green);color:#fff}
+.btn-success:hover{background:#145F39}
+.btn-amber{background:var(--amber);border-color:var(--amber);color:#fff}
+.btn-amber:hover{background:#9A4E00}
+.btn-ghost{background:var(--white);border-color:var(--border2);color:var(--text2)}
+.btn-ghost:hover{background:var(--sand);border-color:var(--border2);color:var(--text)}
+.btn-danger{background:transparent;border-color:#F5B8B3;color:var(--red)}
+.btn-danger:hover{background:var(--red-light)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+
+/* ── Badges ── */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.01em}
+.badge-int{background:var(--accent-light);color:var(--accent)}
+.badge-ext{background:var(--amber-light);color:var(--amber)}
+.badge-virt{background:var(--purple-light);color:var(--purple)}
+.badge-inp{background:var(--green-light);color:var(--green)}
+.badge-ok{background:var(--green-light);color:var(--green)}
+.badge-warn{background:var(--amber-light);color:var(--amber)}
+.badge-err{background:var(--red-light);color:var(--red)}
+.badge-blue{background:var(--accent-light);color:var(--accent)}
+
+/* ── Table ── */
+.table-wrap{overflow-x:auto;border-radius:var(--r-lg);border:1px solid var(--border);box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed;background:var(--white)}
+thead th{background:var(--sand);padding:10px 12px;text-align:left;font-weight:600;font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tbody tr{border-bottom:1px solid var(--sand)}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:#FDFCF9}
+tbody td{padding:10px 12px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+
+/* ── Chips ── */
+.chip-wrap{display:flex;flex-wrap:wrap;gap:6px;min-height:28px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:500;background:var(--sand);border:1px solid var(--border2);color:var(--text2);transition:all .1s}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip-x{cursor:pointer;font-size:14px;line-height:1;color:var(--text3);transition:color .1s}.chip-x:hover{color:var(--red)}
+
+/* ── Calendar ── */
+.cal-outer{background:var(--white);border:1.5px solid var(--border2);border-radius:var(--r-lg);padding:16px;margin-bottom:10px}
+.cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-month{font-size:14px;font-weight:600;color:var(--text)}
+.cal-nav-btn{width:28px;height:28px;border-radius:7px;border:1.5px solid var(--border2);background:var(--white);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;transition:all .15s}
+.cal-nav-btn:hover{background:var(--sand);border-color:var(--border2)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-day-name{text-align:center;font-size:11px;font-weight:600;color:var(--text3);padding:4px 0;letter-spacing:.04em}
+.cal-day{text-align:center;font-size:13px;padding:6px 3px;border-radius:8px;cursor:pointer;color:var(--text);border:1.5px solid transparent;user-select:none;font-weight:400;transition:all .12s}
+.cal-day:hover:not(.empty):not(.weekend){background:var(--accent-light);color:var(--accent)}
+.cal-day.weekend{color:var(--text3);cursor:default;opacity:.5}
+.cal-day.empty{cursor:default}
+.cal-day.selected{background:var(--accent);color:#fff;font-weight:600;border-color:var(--accent)}
+.cal-day.today{border-color:var(--accent);font-weight:600;color:var(--accent)}
+.cal-day.selected.today{color:#fff}
+.date-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.date-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:500;background:var(--accent-light);border:1px solid var(--accent-mid);color:var(--accent)}
+.date-chip-x{cursor:pointer;font-size:13px;color:var(--accent);opacity:.7}.date-chip-x:hover{opacity:1}
+
+/* ── Preview Box ── */
+.preview-pill{background:var(--green-light);border:1px solid #B0DCBF;border-radius:var(--r);padding:10px 14px;margin-top:10px;font-size:13px;color:var(--green);display:none}
+.preview-pill strong{font-weight:600}
+
+/* ── Download/Upload bar ── */
+.action-bar{background:var(--white);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 18px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;box-shadow:var(--shadow)}
+.action-bar-label{font-size:13px;color:var(--text2);flex:1}
+.action-bar-label strong{color:var(--text);font-weight:600}
+
+/* ── Upload Zone ── */
+.upload-zone{border:2px dashed var(--border2);border-radius:var(--r-lg);padding:28px 20px;text-align:center;cursor:pointer;transition:all .15s;background:var(--white);margin-top:10px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--accent-light)}
+.upload-icon{width:42px;height:42px;background:var(--accent-light);border-radius:10px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center}
+.upload-icon svg{width:22px;height:22px;color:var(--accent)}
+.upload-zone-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:3px}
+.upload-zone-sub{font-size:12px;color:var(--text3)}
+.upload-result{margin-top:12px;border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;display:none}
+.ur-head{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;background:var(--sand);border-bottom:1px solid var(--border)}
+.ur-filename{font-size:13px;font-weight:600;color:var(--text)}
+.ur-body{padding:12px 16px}
+.ur-sheet-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--sand);font-size:13px}
+.ur-sheet-row:last-child{border-bottom:none}
+.ur-sheet-name{font-weight:600;color:var(--text);min-width:100px}
+.ur-sheet-count{flex:1;color:var(--text3)}
+.ur-progress{height:4px;background:var(--sand);border-radius:2px;margin:0 16px 12px}
+.ur-progress-fill{height:100%;background:var(--accent);border-radius:2px;width:0;transition:width .5s}
+.ur-buttons{padding:0 16px 14px;display:flex;gap:8px;flex-wrap:wrap}
+
+/* ── Trainer Cards ── */
+.trainer-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r-lg);padding:13px 15px;margin-bottom:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;transition:box-shadow .15s}
+.trainer-card:hover{box-shadow:var(--shadow-md)}
+.trainer-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;letter-spacing:.02em}
+.av-int{background:var(--accent-light);color:var(--accent)}
+.av-ext{background:var(--amber-light);color:var(--amber)}
+.trainer-info{flex:1;min-width:0}
+.trainer-name{font-size:13px;font-weight:600;color:var(--text)}
+.trainer-meta{font-size:11px;color:var(--text3);margin-top:1px}
+.trainer-cohorts{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.cohort-tag{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--accent-light);color:var(--accent);border:1px solid var(--accent-mid);font-weight:500}
+
+/* ── Map Row ── */
+.map-row{background:var(--sand);border:1px solid var(--border);border-radius:var(--r);padding:8px 12px;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.map-cohort-label{font-size:12px;font-weight:700;color:var(--purple);background:var(--purple-light);padding:3px 9px;border-radius:99px;border:1px solid #D4C9F0;min-width:90px;text-align:center}
+
+/* ── Gate (password) ── */
+.gate-wrap{display:flex;align-items:center;justify-content:center;padding:40px 20px}
+.gate-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r-xl);padding:36px;width:100%;max-width:360px;box-shadow:var(--shadow-md);text-align:center}
+.gate-icon{width:52px;height:52px;background:var(--accent-light);border-radius:14px;margin:0 auto 18px;display:flex;align-items:center;justify-content:center}
+.gate-icon svg{width:26px;height:26px;color:var(--accent)}
+.gate-title{font-size:18px;font-weight:700;color:var(--text);margin-bottom:6px;letter-spacing:-.3px}
+.gate-subtitle{font-size:13px;color:var(--text3);margin-bottom:22px}
+.gate-hint{font-size:12px;color:var(--text3);margin-top:8px}
+.gate-err{font-size:12px;color:var(--red);margin-top:7px;min-height:18px;font-weight:500}
+
+/* ── Template Steps ── */
+.template-steps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.template-step{background:var(--sand);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px}
+.step-num{width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;margin-bottom:8px}
+.step-1 .step-num{background:var(--accent-light);color:var(--accent)}
+.step-2 .step-num{background:var(--green-light);color:var(--green)}
+.step-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px}
+.step-sub{font-size:12px;color:var(--text3);line-height:1.5}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);font-size:13px;font-weight:500;padding:10px 20px;border-radius:99px;opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap;z-index:999;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.2)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── DB Status Badge ── */
+.db-status{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:4px 10px;border-radius:99px;border:1px solid}
+.db-connected{background:#E8F5EE;color:#1A7A4A;border-color:#B0DCBF}
+.db-local{background:var(--amber-light);color:var(--amber);border-color:#FAD9A0}
+.db-dot{width:6px;height:6px;border-radius:50%}
+.db-connected .db-dot{background:#1A7A4A}
+.db-local .db-dot{background:var(--amber)}
+
+/* ── Section divider ── */
+.section-divider{display:flex;align-items:center;gap:10px;margin:20px 0 14px;color:var(--text3);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.section-divider::before,.section-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── Supabase config card ── */
+.config-card{background:linear-gradient(135deg,var(--accent-light) 0%,#F0F4FF 100%);border:1.5px solid var(--accent-mid);border-radius:var(--r-xl);padding:20px;margin-bottom:16px}
+.config-title{font-size:15px;font-weight:700;color:var(--accent);margin-bottom:4px}
+.config-sub{font-size:12px;color:var(--text2);margin-bottom:14px;line-height:1.5}
+.config-inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.no-data{font-size:13px;color:var(--text3);padding:8px 0;text-align:center}
+
+@media(max-width:700px){
+  .sidebar{display:none}
+  .content{padding:16px}
+  .config-inputs{grid-template-columns:1fr}
+  .template-steps{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">
+        <div class="logo-icon">
+          <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="6" height="6" rx="1.5" fill="white" opacity=".9"/>
+            <rect x="10" y="2" width="6" height="6" rx="1.5" fill="white" opacity=".6"/>
+            <rect x="2" y="10" width="6" height="6" rx="1.5" fill="white" opacity=".6"/>
+            <rect x="10" y="10" width="6" height="6" rx="1.5" fill="white" opacity=".3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="logo-text">TrainerTrack</div>
+          <div class="logo-sub">Hours Management</div>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-label">Main</div>
+      <button class="nav-item active" id="nav-tracker" onclick="swPage('tracker')">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 8h8M2 12h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Hours Tracker
+      </button>
+      <button class="nav-item" id="nav-admin" onclick="swPage('admin')">
+        <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M2 13c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Admin Panel
+      </button>
+      <div class="nav-label" style="margin-top:16px">Data</div>
+      <button class="nav-item" id="nav-reports" onclick="swPage('reports')">
+        <svg viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5 8h2M5 11h6M5 5h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        Reports
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div id="db-badge" class="db-status db-local">
+        <div class="db-dot"></div>
+        <span id="db-label">Local Mode</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbar-title">Hours Tracker</div>
+        <div class="topbar-sub" id="topbar-sub">Log trainer & mentor effort hours</div>
+      </div>
+      <div class="topbar-actions" id="topbar-actions"></div>
+    </div>
+
+    <div class="content">
+
+      <!-- ══ TRACKER PAGE ══ -->
+      <div id="page-tracker" class="page active">
+        <div id="stats-row" class="stats-grid" style="display:none">
+          <div class="stat-card accent">
+            <div class="stat-label">Total Entries</div>
+            <div class="stat-value" id="s-ent">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Hours</div>
+            <div class="stat-value" id="s-hrs">0</div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-label">Training Hrs</div>
+            <div class="stat-value" id="s-tr">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Eval Hrs</div>
+            <div class="stat-value" id="s-ev">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Mentor Hrs</div>
+            <div class="stat-value" id="s-me">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Cohorts</div>
+            <div class="stat-value" id="s-co">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">
+                <svg viewBox="0 0 15 15" fill="none"><path d="M7.5 1v4M7.5 10v4M1 7.5h4M10 7.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                New Entry
+              </div>
+              <div class="card-sub">Fill all fields and select working dates</div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Cohort Code <span>*</span></label>
+              <select class="form-select" id="t-coh" onchange="onCC()"><option value="">Select cohort</option></select>
+            </div>
+            <div class="form-group">
+              <label>Skill <span>*</span></label>
+              <select class="form-select" id="t-skl"><option value="">Select skill</option></select>
+            </div>
+            <div class="form-group">
+              <label>Trainer Type <span>*</span></label>
+              <select class="form-select" id="t-typ" onchange="onTC()">
+                <option value="">Select</option><option>Internal</option><option>External</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Trainer / Mentor <span>*</span></label>
+              <select class="form-select" id="t-trn" onchange="upPrev()"><option value="">Select trainer</option></select>
+            </div>
+            <div class="form-group">
+              <label>Role <span>*</span></label>
+              <select class="form-select" id="t-rol">
+                <option value="">Select</option><option>SME</option><option>Mentor</option><option>Buddy Mentor</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Mode of Connect <span>*</span></label>
+              <select class="form-select" id="t-mod" onchange="onMC()">
+                <option value="">Select</option><option>Virtual</option><option>In-Person</option>
+              </select>
+            </div>
+            <div class="form-group full" id="v-row" style="display:none">
+              <label>Reason for Virtual Connect</label>
+              <input class="form-input" type="text" id="t-vr" placeholder="e.g. Trainer located in different city"/>
+            </div>
+            <div class="form-group">
+              <label>Area of Work <span>*</span></label>
+              <select class="form-select" id="t-ar">
+                <option value="">Select</option><option>Training</option><option>Evaluation</option><option>Mentor Connect</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Effort per Day (Hours) <span>*</span></label>
+              <input class="form-input" type="number" id="t-ef" min="0.5" max="24" step="0.5" placeholder="e.g. 2.5" oninput="upPrev()"/>
+            </div>
+          </div>
+
+          <div class="section-divider">Select Working Dates</div>
+          <div class="cal-outer">
+            <div class="cal-header">
+              <button class="cal-nav-btn" onclick="pM()">&#8249;</button>
+              <div class="cal-month" id="cal-month"></div>
+              <button class="cal-nav-btn" onclick="nM()">&#8250;</button>
+            </div>
+            <div class="cal-grid" id="cgrid"></div>
+          </div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:5px" id="dlbl">No dates selected — click weekdays above</div>
+          <div class="date-chips" id="dchips"></div>
+
+          <div id="prev-pill" class="preview-pill"></div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="addEnt()">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              Add Entries
+            </button>
+            <button class="btn btn-ghost" onclick="clrForm()">Clear Form</button>
+          </div>
+        </div>
+
+        <div id="dlbar" class="action-bar" style="display:none">
+          <div class="action-bar-label"><strong id="dlsum">0 entries</strong></div>
+          <button class="btn btn-success" onclick="expXl('all')">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v8M7 9l-3-3M7 9l3-3M1 12h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download Report
+          </button>
+          <button class="btn btn-ghost" onclick="showFilt()">By Cohort</button>
+          <button class="btn btn-danger btn-sm" onclick="clrAll()">Clear All</button>
+        </div>
+        <div id="fdl" style="display:none;margin-bottom:14px">
+          <div class="card" style="padding:14px">
+            <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:10px">Filter & Download</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+              <div class="form-group" style="flex:1;min-width:130px"><label>Cohort</label><select class="form-select" id="dl-c" style="padding:7px 10px"><option value="">All</option></select></div>
+              <div class="form-group" style="min-width:130px"><label>Trainer</label><select class="form-select" id="dl-t" style="padding:7px 10px"><option value="">All</option></select></div>
+              <button class="btn btn-success" onclick="expXl('filt')">Download</button>
+              <button class="btn btn-ghost" onclick="document.getElementById('fdl').style.display='none'">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap" id="tbl-wrap">
+          <table>
+            <colgroup>
+              <col style="width:30px"><col style="width:88px"><col style="width:86px"><col style="width:70px">
+              <col style="width:84px"><col style="width:84px"><col style="width:64px"><col style="width:68px">
+              <col style="width:90px"><col style="width:84px"><col style="width:46px"><col style="width:82px"><col style="width:40px">
+            </colgroup>
+            <thead><tr>
+              <th>#</th><th>Cohort</th><th>Skill</th><th>Type</th>
+              <th>Trainer ID</th><th>Name</th><th>Role</th><th>Mode</th>
+              <th>Virtual Reason</th><th>Area</th><th>Hrs</th><th>Date</th><th></th>
+            </tr></thead>
+            <tbody id="ebody">
+              <tr><td colspan="13" style="text-align:center;padding:32px;color:var(--text3);font-size:13px">No entries yet. Fill the form above to get started.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ══ ADMIN PAGE ══ -->
+      <div id="page-admin" class="page">
+        <div id="gate" class="gate-wrap">
+          <div class="gate-card">
+            <div class="gate-icon">
+              <svg viewBox="0 0 26 26" fill="none"><rect x="5" y="12" width="16" height="11" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M9 12V8a4 4 0 0 1 8 0v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <div class="gate-title">Admin Access</div>
+            <div class="gate-subtitle">Enter your password to manage backend data</div>
+            <div class="form-group" style="text-align:left">
+              <label>Password</label>
+              <input class="form-input" type="password" id="pw" placeholder="Enter password" onkeydown="if(event.key==='Enter')chkPw()" style="text-align:center;letter-spacing:.1em"/>
+            </div>
+            <div class="gate-hint">Default: <strong>admin123</strong></div>
+            <div class="gate-err" id="pwerr"></div>
+            <button class="btn btn-primary" style="width:100%;margin-top:14px;justify-content:center" onclick="chkPw()">Unlock Panel</button>
+          </div>
+        </div>
+
+        <div id="ap" style="display:none">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+            <button class="btn btn-danger btn-sm" onclick="lockA()">
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1L6.5 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3 3.5A5 5 0 1 0 10 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              Lock & Exit
+            </button>
+          </div>
+
+          <!-- Supabase Config -->
+          <div class="config-card">
+            <div class="config-title">
+              <svg style="display:inline;width:15px;height:15px;vertical-align:middle;margin-right:5px" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="6" stroke="#2B5CE6" stroke-width="1.5"/><path d="M7.5 4v4l2.5 1.5" stroke="#2B5CE6" stroke-width="1.3" stroke-linecap="round"/></svg>
+              Supabase Database Connection
+            </div>
+            <div class="config-sub">Connect to your Supabase project to persist data across sessions. Get your URL and anon key from <strong>supabase.com → Project Settings → API</strong>.</div>
+            <div class="config-inputs">
+              <div class="form-group">
+                <label>Supabase Project URL</label>
+                <input class="form-input" type="text" id="sb-url" placeholder="https://xxxx.supabase.co" style="font-size:12px;font-family:'DM Mono',monospace"/>
+              </div>
+              <div class="form-group">
+                <label>Supabase Anon Key</label>
+                <input class="form-input" type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiI..." style="font-size:12px;font-family:'DM Mono',monospace"/>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top:12px">
+              <button class="btn btn-primary" onclick="connectSB()">Connect & Save</button>
+              <button class="btn btn-ghost" onclick="testSB()">Test Connection</button>
+              <button class="btn btn-danger btn-sm" onclick="disconnectSB()">Disconnect</button>
+              <div id="sb-status" style="font-size:12px;color:var(--text3);align-self:center"></div>
+            </div>
+          </div>
+
+          <!-- Template Download/Upload -->
+          <div class="card" style="border-color:var(--accent-mid);border-width:1.5px">
+            <div class="card-header">
+              <div>
+                <div class="card-title" style="color:var(--accent)">
+                  <svg viewBox="0 0 15 15" fill="none"><path d="M2 3h11M2 7h11M2 11h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  Backend Data Template
+                </div>
+                <div class="card-sub">Download → Fill in Excel → Upload to update all backend data</div>
+              </div>
+              <span class="badge badge-blue">Step 1 → 2</span>
+            </div>
+            <div class="template-steps">
+              <div class="template-step step-1">
+                <div class="step-num">1</div>
+                <div class="step-title">Download Template</div>
+                <div class="step-sub">Pre-filled with current cohorts, skills, trainers & mappings</div>
+              </div>
+              <div class="template-step step-2">
+                <div class="step-num">2</div>
+                <div class="step-title">Upload Updated File</div>
+                <div class="step-sub">Upload the edited template to apply all changes instantly</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              <button class="btn btn-primary" onclick="dlTemplate()">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v8M7 9l-3-3M7 9l3-3M1 12h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Download Template
+              </button>
+              <button class="btn btn-success" onclick="document.getElementById('file-inp').click()">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 9V1M7 1L4 4M7 1l3 3M1 12h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Upload Template
+              </button>
+              <input type="file" id="file-inp" accept=".xlsx,.xls" style="display:none" onchange="onFP(this)"/>
+              <span style="font-size:12px;color:var(--text3);align-self:center">Accepts .xlsx only</span>
+            </div>
+            <div class="upload-zone" id="upzone"
+              ondragover="event.preventDefault();this.classList.add('drag')"
+              ondragleave="this.classList.remove('drag')"
+              ondrop="event.preventDefault();this.classList.remove('drag');onDrop(event)"
+              onclick="document.getElementById('file-inp').click()">
+              <div class="upload-icon"><svg viewBox="0 0 22 22" fill="none"><path d="M11 14V5M11 5L7 9M11 5l4 4M3 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+              <div class="upload-zone-title">Drag & drop your filled template here</div>
+              <div class="upload-zone-sub">or click to browse — Trainer_Backend_Template.xlsx</div>
+            </div>
+            <div class="upload-result" id="up-res"></div>
+          </div>
+
+          <!-- Cohorts -->
+          <div class="card">
+            <div class="card-header"><div class="card-title">Cohort Codes</div></div>
+            <div style="display:flex;gap:8px;margin-bottom:12px">
+              <input class="form-input" type="text" id="a-co" placeholder="e.g. C2025-06" style="flex:1"/>
+              <button class="btn btn-primary" onclick="addCoh()">Add</button>
+            </div>
+            <div class="chip-wrap" id="cchips"></div>
+          </div>
+
+          <!-- Skills -->
+          <div class="card">
+            <div class="card-header"><div class="card-title">Skills</div></div>
+            <div style="display:flex;gap:8px;margin-bottom:12px">
+              <input class="form-input" type="text" id="a-sk" placeholder="e.g. Kubernetes" style="flex:1"/>
+              <button class="btn btn-primary" onclick="addSkl()">Add</button>
+            </div>
+            <div class="chip-wrap" id="schips"></div>
+          </div>
+
+          <!-- Trainers -->
+          <div class="card">
+            <div class="card-header"><div class="card-title">Trainers & Mentors</div></div>
+            <div class="form-grid" style="margin-bottom:12px">
+              <div class="form-group"><label>ID <span style="color:var(--red)">*</span></label><input class="form-input" type="text" id="a-ti" placeholder="e.g. EMP-001"/></div>
+              <div class="form-group"><label>Full Name <span style="color:var(--red)">*</span></label><input class="form-input" type="text" id="a-tn" placeholder="Full name"/></div>
+              <div class="form-group"><label>Type <span style="color:var(--red)">*</span></label><select class="form-select" id="a-tt"><option value="">Select</option><option>Internal</option><option>External</option></select></div>
+              <div class="form-group"><label>Designation</label><input class="form-input" type="text" id="a-td" placeholder="e.g. Senior Engineer"/></div>
+              <div class="form-group"><label>Default Role</label><select class="form-select" id="a-tr"><option value="">Select</option><option>SME</option><option>Mentor</option><option>Buddy Mentor</option></select></div>
+            </div>
+            <button class="btn btn-primary" onclick="addTrn()">Add Trainer</button>
+            <div id="tlist" style="margin-top:12px"><div class="no-data">No trainers added yet.</div></div>
+          </div>
+
+          <!-- Mappings -->
+          <div class="card">
+            <div class="card-header"><div class="card-title">Cohort → Trainer Mapping</div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+              <div class="form-group" style="min-width:140px"><label>Cohort</label><select class="form-select" id="m-co" style="padding:7px 10px"><option value="">Select</option></select></div>
+              <div class="form-group" style="min-width:160px"><label>Trainer / Mentor</label><select class="form-select" id="m-tr" style="padding:7px 10px"><option value="">Select</option></select></div>
+              <button class="btn btn-primary" onclick="addMap()">Map</button>
+            </div>
+            <div id="mlist"><div class="no-data">No mappings yet.</div></div>
+          </div>
+
+          <!-- Password change -->
+          <div class="card">
+            <div class="card-header"><div class="card-title">Change Password</div></div>
+            <div style="display:flex;gap:8px">
+              <input class="form-input" type="password" id="a-np" placeholder="New password (min 6 chars)" style="flex:1"/>
+              <button class="btn btn-primary" onclick="chgPw()">Update</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ REPORTS PAGE ══ -->
+      <div id="page-reports" class="page">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">All Logged Entries</div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-success btn-sm" onclick="expXl('all')">Download Excel</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="rep-table">
+              <colgroup>
+                <col style="width:30px"><col style="width:88px"><col style="width:86px"><col style="width:70px">
+                <col style="width:84px"><col style="width:84px"><col style="width:64px"><col style="width:68px">
+                <col style="width:90px"><col style="width:84px"><col style="width:46px"><col style="width:82px">
+              </colgroup>
+              <thead><tr><th>#</th><th>Cohort</th><th>Skill</th><th>Type</th><th>Trainer ID</th><th>Name</th><th>Role</th><th>Mode</th><th>Virtual Reason</th><th>Area</th><th>Hrs</th><th>Date</th></tr></thead>
+              <tbody id="rep-body"><tr><td colspan="12" style="text-align:center;padding:32px;color:var(--text3)">No data yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="TOAST" class="toast"></div>
+
+<script>
+/* ══ STATE ══ */
+var APW='admin123';
+var cohorts=['C2025-01','C2025-02','C2025-03','C2025-Q1','C2025-Q2'];
+var skills=['Python','Java','JavaScript','Data Science','Machine Learning','Cloud Computing','DevOps','SQL','React'];
+var trainers=[
+  {id:'EMP-001',name:'Arjun Sharma',type:'Internal',desig:'Senior Engineer',role:'SME'},
+  {id:'EMP-002',name:'Priya Nair',type:'Internal',desig:'Tech Lead',role:'Mentor'},
+  {id:'EXT-101',name:'Vikram Rao',type:'External',desig:'Consultant',role:'SME'}
+];
+var mappings=[];
+var entries=[];
+var selD=[];
+var cY,cM;
+var sbClient=null;
+var SB_URL='',SB_KEY='';
+
+/* ── Supabase ── */
+var SB_SQL=`
+create table if not exists cohorts(id serial primary key,code text unique not null);
+create table if not exists skills(id serial primary key,name text unique not null);
+create table if not exists trainers(id text primary key,name text,type text,desig text,role text);
+create table if not exists mappings(id serial primary key,cohort text,trainer_id text,unique(cohort,trainer_id));
+create table if not exists entries(id serial primary key,cohort text,skill text,type text,trainer_id text,trainer_name text,role text,mode text,virt_reason text,area text,effort numeric,date text,created_at timestamptz default now());
+`;
+
+function connectSB(){
+  var url=document.getElementById('sb-url').value.trim();
+  var key=document.getElementById('sb-key').value.trim();
+  if(!url||!key){toast('Enter both URL and Key',true);return;}
+  try{
+    sbClient=supabase.createClient(url,key);
+    SB_URL=url;SB_KEY=key;
+    localStorage.setItem('sb_url',url);localStorage.setItem('sb_key',key);
+    document.getElementById('sb-status').textContent='Connecting…';
+    sbClient.from('cohorts').select('id').limit(1).then(function(r){
+      if(r.error){document.getElementById('sb-status').textContent='Error: '+r.error.message;toast('Connection failed: '+r.error.message,true);}
+      else{setDbStatus(true);document.getElementById('sb-status').textContent='';loadFromSB();toast('Connected to Supabase!');}
+    });
+  }catch(e){toast('Invalid credentials',true);}
+}
+function testSB(){
+  if(!sbClient){toast('Not connected yet',true);return;}
+  sbClient.from('entries').select('id',{count:'exact',head:true}).then(function(r){
+    if(r.error)toast('Test failed: '+r.error.message,true);
+    else toast('Connected! '+r.count+' entries in database');
+  });
+}
+function disconnectSB(){
+  sbClient=null;SB_URL='';SB_KEY='';
+  localStorage.removeItem('sb_url');localStorage.removeItem('sb_key');
+  setDbStatus(false);document.getElementById('sb-status').textContent='';
+  document.getElementById('sb-url').value='';document.getElementById('sb-key').value='';
+  toast('Disconnected — running in local mode');
+}
+function setDbStatus(connected){
+  var el=document.getElementById('db-badge');
+  var lbl=document.getElementById('db-label');
+  el.className='db-status '+(connected?'db-connected':'db-local');
+  lbl.textContent=connected?'Supabase Connected':'Local Mode';
+}
+async function loadFromSB(){
+  if(!sbClient)return;
+  try{
+    var [c,s,t,m,e]=await Promise.all([
+      sbClient.from('cohorts').select('code'),
+      sbClient.from('skills').select('name'),
+      sbClient.from('trainers').select('*'),
+      sbClient.from('mappings').select('cohort,trainer_id'),
+      sbClient.from('entries').select('*').order('created_at',{ascending:false})
+    ]);
+    if(c.data&&c.data.length)cohorts=c.data.map(function(r){return r.code;});
+    if(s.data&&s.data.length)skills=s.data.map(function(r){return r.name;});
+    if(t.data&&t.data.length)trainers=t.data.map(function(r){return{id:r.id,name:r.name,type:r.type,desig:r.desig,role:r.role};});
+    if(m.data&&m.data.length)mappings=m.data.map(function(r){return{cohort:r.cohort,trainerId:r.trainer_id};});
+    if(e.data&&e.data.length)entries=e.data.map(function(r){return{cohort:r.cohort,skill:r.skill,type:r.type,trainerId:r.trainer_id,trainerName:r.trainer_name,role:r.role,mode:r.mode,virtReason:r.virt_reason,area:r.area,effort:parseFloat(r.effort),date:r.date};});
+    syncTrk();rEnt();if(document.getElementById('ap').style.display!=='none')renderA();
+    toast('Data loaded from Supabase');
+  }catch(e){toast('Load error: '+e.message,true);}
+}
+async function saveEntriesToSB(newRows){
+  if(!sbClient)return;
+  var payload=newRows.map(function(e){return{cohort:e.cohort,skill:e.skill,type:e.type,trainer_id:e.trainerId,trainer_name:e.trainerName,role:e.role,mode:e.mode,virt_reason:e.virtReason,area:e.area,effort:e.effort,date:e.date};});
+  var r=await sbClient.from('entries').insert(payload);
+  if(r.error)toast('DB save error: '+r.error.message,true);
+}
+async function saveAdminToSB(){
+  if(!sbClient)return;
+  try{
+    await sbClient.from('cohorts').upsert(cohorts.map(function(c){return{code:c};}),{onConflict:'code'});
+    await sbClient.from('skills').upsert(skills.map(function(s){return{name:s};}),{onConflict:'name'});
+    await sbClient.from('trainers').upsert(trainers.map(function(t){return{id:t.id,name:t.name,type:t.type,desig:t.desig,role:t.role};}),{onConflict:'id'});
+    await sbClient.from('mappings').upsert(mappings.map(function(m){return{cohort:m.cohort,trainer_id:m.trainerId};}),{onConflict:'cohort,trainer_id'});
+    toast('Saved to Supabase');
+  }catch(e){toast('Save error: '+e.message,true);}
+}
+
+/* ── Auto-load saved SB creds ── */
+(function(){
+  var u=localStorage.getItem('sb_url'),k=localStorage.getItem('sb_key');
+  if(u&&k){
+    document.getElementById('sb-url').value=u;document.getElementById('sb-key').value=k;
+    SB_URL=u;SB_KEY=k;
+    try{sbClient=supabase.createClient(u,k);setDbStatus(true);loadFromSB();}catch(e){}
+  }
+})();
+
+/* ── Toast ── */
+function toast(m,err){
+  var t=document.getElementById('TOAST');
+  t.textContent=m;t.style.background=err?'var(--red)':'var(--green)';
+  t.classList.add('show');setTimeout(function(){t.classList.remove('show');},3200);
+}
+
+/* ── Page switching ── */
+var PAGE_META={
+  tracker:{title:'Hours Tracker',sub:'Log trainer & mentor effort hours'},
+  admin:{title:'Admin Panel',sub:'Manage cohorts, skills, trainers & mappings'},
+  reports:{title:'Reports',sub:'View and download all logged entries'}
+};
+function swPage(p){
+  document.querySelectorAll('.page').forEach(function(e){e.classList.remove('active');});
+  document.querySelectorAll('.nav-item').forEach(function(e){e.classList.remove('active');});
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('nav-'+p).classList.add('active');
+  document.getElementById('topbar-title').textContent=PAGE_META[p].title;
+  document.getElementById('topbar-sub').textContent=PAGE_META[p].sub;
+  if(p==='reports')rReports();
+}
+
+/* ── Password Gate ── */
+function chkPw(){
+  var v=document.getElementById('pw').value;
+  if(v===APW){
+    document.getElementById('gate').style.display='none';
+    document.getElementById('ap').style.display='block';
+    renderA();
+    document.getElementById('pwerr').textContent='';
+  }else{
+    document.getElementById('pwerr').textContent='Incorrect password — try again';
+    document.getElementById('pw').value='';document.getElementById('pw').focus();
+  }
+}
+function lockA(){
+  document.getElementById('gate').style.display='flex';
+  document.getElementById('ap').style.display='none';
+  document.getElementById('pw').value='';
+  document.getElementById('pwerr').textContent='';
+  swPage('tracker');
+}
+function chgPw(){
+  var v=document.getElementById('a-np').value.trim();
+  if(v.length<6){alert('Minimum 6 characters required.');return;}
+  APW=v;document.getElementById('a-np').value='';toast('Password updated');
+}
+
+/* ── Template Download ── */
+function dlTemplate(){
+  var wb=XLSX.utils.book_new();
+  var hS={font:{bold:true,color:{rgb:'FFFFFF'},sz:11},fill:{fgColor:{rgb:'2B5CE6'},patternType:'solid'},alignment:{horizontal:'center',vertical:'center',wrapText:true}};
+  var nS={font:{italic:true,color:{rgb:'5A5750'},sz:9},fill:{fgColor:{rgb:'F2F0EA'},patternType:'solid'},alignment:{wrapText:true}};
+  var dS={font:{sz:10},alignment:{vertical:'center'}};
+  var gS={font:{bold:true,color:{rgb:'1A7A4A'},sz:10},fill:{fgColor:{rgb:'E8F5EE'},patternType:'solid'},alignment:{vertical:'center'}};
+  var iS={font:{bold:true,color:{rgb:'1E4DD4'},sz:10},fill:{fgColor:{rgb:'EEF2FD'},patternType:'solid'},alignment:{vertical:'center'}};
+  var eS={font:{bold:true,color:{rgb:'B85C00'},sz:10},fill:{fgColor:{rgb:'FEF3E2'},patternType:'solid'},alignment:{vertical:'center'}};
+  var pS={font:{bold:true,color:{rgb:'5B3DB8'},sz:10},fill:{fgColor:{rgb:'EEE9FB'},patternType:'solid'},alignment:{vertical:'center'}};
+  var grS={font:{color:{rgb:'8A857A'},sz:9},fill:{fgColor:{rgb:'F2F0EA'},patternType:'solid'},alignment:{horizontal:'center',vertical:'center'}};
+
+  function sc(ws,addr,val,style){
+    if(!ws[addr])ws[addr]={t:typeof val==='number'?'n':'s',v:''};
+    ws[addr].v=val==null?'':val;ws[addr].t=typeof val==='number'?'n':'s';
+    if(style)ws[addr].s=style;
+  }
+
+  /* Cohorts */
+  var ws1={};
+  sc(ws1,'A1','#',hS);sc(ws1,'B1','Cohort Code *',hS);sc(ws1,'C1','Description / Notes',hS);
+  sc(ws1,'A2','Note:',{font:{bold:true,italic:true,sz:9},fill:{fgColor:{rgb:'F2F0EA'},patternType:'solid'}});ws1['A2'].t='s';
+  sc(ws1,'B2','Add one cohort code per row starting from row 3. Do not modify column headers.',nS);ws1['B2'].t='s';
+  ws1['!merges']=[{s:{r:1,c:1},e:{r:1,c:2}}];
+  cohorts.forEach(function(c,i){var r=i+3;sc(ws1,'A'+r,i+1,grS);sc(ws1,'B'+r,c,gS);sc(ws1,'C'+r,'',dS);});
+  for(var r=cohorts.length+3;r<=52;r++){sc(ws1,'A'+r,r-2,grS);sc(ws1,'B'+r,'',dS);sc(ws1,'C'+r,'',dS);}
+  ws1['!cols']=[{wch:5},{wch:22},{wch:40}];ws1['!ref']='A1:C52';
+  XLSX.utils.book_append_sheet(wb,ws1,'Cohorts');
+
+  /* Skills */
+  var ws2={};
+  sc(ws2,'A1','#',hS);sc(ws2,'B1','Skill / Topic *',hS);sc(ws2,'C1','Category / Domain',hS);
+  sc(ws2,'A2','Note:',{font:{bold:true,italic:true,sz:9},fill:{fgColor:{rgb:'F2F0EA'},patternType:'solid'}});ws2['A2'].t='s';
+  sc(ws2,'B2','Add one skill per row starting from row 3.',nS);ws2['B2'].t='s';
+  ws2['!merges']=[{s:{r:1,c:1},e:{r:1,c:2}}];
+  skills.forEach(function(s,i){var r=i+3;sc(ws2,'A'+r,i+1,grS);sc(ws2,'B'+r,s,gS);sc(ws2,'C'+r,'',dS);});
+  for(var r=skills.length+3;r<=62;r++){sc(ws2,'A'+r,r-2,grS);sc(ws2,'B'+r,'',dS);sc(ws2,'C'+r,'',dS);}
+  ws2['!cols']=[{wch:5},{wch:28},{wch:30}];ws2['!ref']='A1:C62';
+  XLSX.utils.book_append_sheet(wb,ws2,'Skills');
+
+  /* Trainers */
+  var ws3={};
+  ['#','Trainer ID *','Full Name *','Type * (Internal/External)','Designation','Default Role','Email'].forEach(function(h,i){sc(ws3,String.fromCharCode(65+i)+'1',h,hS);});
+  sc(ws3,'A2','Rules:',{font:{bold:true,color:{rgb:'C0392B'},sz:9},fill:{fgColor:{rgb:'FDECEA'},patternType:'solid'}});ws3['A2'].t='s';
+  sc(ws3,'B2','Type must be exactly: Internal or External. Role: SME or Mentor or Buddy Mentor',{font:{italic:true,color:{rgb:'C0392B'},sz:9},fill:{fgColor:{rgb:'FDECEA'},patternType:'solid'},alignment:{wrapText:true}});ws3['B2'].t='s';
+  ws3['!merges']=[{s:{r:1,c:1},e:{r:1,c:6}}];
+  trainers.forEach(function(t,i){
+    var r=i+3;
+    sc(ws3,'A'+r,i+1,grS);sc(ws3,'B'+r,t.id,iS);sc(ws3,'C'+r,t.name,dS);
+    sc(ws3,'D'+r,t.type,t.type==='Internal'?iS:eS);sc(ws3,'E'+r,t.desig||'',dS);sc(ws3,'F'+r,t.role||'',dS);sc(ws3,'G'+r,t.email||'',dS);
+  });
+  for(var r=trainers.length+3;r<=102;r++){sc(ws3,'A'+r,r-2,grS);['B','C','D','E','F','G'].forEach(function(c){sc(ws3,c+r,'',dS);});}
+  ws3['!cols']=[{wch:5},{wch:14},{wch:24},{wch:24},{wch:24},{wch:26},{wch:26}];ws3['!ref']='A1:G102';
+  XLSX.utils.book_append_sheet(wb,ws3,'Trainers');
+
+  /* Cohort_Mappings */
+  var ws4={};
+  ['#','Cohort Code *','Trainer ID *','Trainer Name (ref)','Type (ref)','Notes'].forEach(function(h,i){sc(ws4,String.fromCharCode(65+i)+'1',h,hS);});
+  sc(ws4,'A2','Note:',{font:{bold:true,color:{rgb:'5B3DB8'},sz:9},fill:{fgColor:{rgb:'EEE9FB'},patternType:'solid'}});ws4['A2'].t='s';
+  sc(ws4,'B2','One row per mapping. Same trainer can be mapped to multiple cohorts.',{font:{italic:true,color:{rgb:'5B3DB8'},sz:9},fill:{fgColor:{rgb:'EEE9FB'},patternType:'solid'},alignment:{wrapText:true}});ws4['B2'].t='s';
+  ws4['!merges']=[{s:{r:1,c:1},e:{r:1,c:5}}];
+  mappings.forEach(function(m,i){
+    var r=i+3;var t=trainers.find(function(x){return x.id===m.trainerId;});
+    sc(ws4,'A'+r,i+1,grS);sc(ws4,'B'+r,m.cohort,pS);sc(ws4,'C'+r,m.trainerId,iS);
+    sc(ws4,'D'+r,t?t.name:'',dS);sc(ws4,'E'+r,t?t.type:'',t&&t.type==='External'?eS:iS);sc(ws4,'F'+r,'',dS);
+  });
+  for(var r=mappings.length+3;r<=152;r++){sc(ws4,'A'+r,r-2,grS);['B','C','D','E','F'].forEach(function(c){sc(ws4,c+r,'',dS);});}
+  ws4['!cols']=[{wch:5},{wch:16},{wch:16},{wch:24},{wch:16},{wch:30}];ws4['!ref']='A1:F152';
+  XLSX.utils.book_append_sheet(wb,ws4,'Cohort_Mappings');
+
+  /* Instructions */
+  var ws5={};
+  var iHdr={font:{bold:true,color:{rgb:'FFFFFF'},sz:12},fill:{fgColor:{rgb:'2B5CE6'},patternType:'solid'},alignment:{horizontal:'center',vertical:'center'}};
+  sc(ws5,'A1','Trainer Hours Tracker — Backend Data Template',iHdr);
+  ws5['!merges']=[{s:{r:0,c:0},e:{r:0,c:2}}];
+  var irows=[[3,'Cohorts','List all cohort codes — one per row in column B.'],[4,'Skills','List all skills/topics — one per row in column B.'],[5,'Trainers','Fill ID, Name, Type, Designation, Role for each trainer/mentor.'],[6,'Cohort_Mappings','Map each Trainer ID to a Cohort Code — one row per mapping.'],[8,'Trainer Type','Must be exactly: Internal  or  External (case-sensitive)'],[9,'Default Role','Must be exactly: SME  or  Mentor  or  Buddy Mentor'],[10,'Important','Do NOT change column headers or sheet names.'],[12,'How to use','1. Download template  2. Fill in your data  3. Upload back via Admin Panel']];
+  irows.forEach(function(row){
+    var r=row[0];
+    sc(ws5,'A'+r,r-2,grS);
+    sc(ws5,'B'+r,row[1],{font:{bold:true,color:{rgb:'1E4DD4'},sz:10},fill:{fgColor:{rgb:'EEF2FD'},patternType:'solid'}});ws5['B'+r].t='s';
+    sc(ws5,'C'+r,row[2],{font:{sz:10},alignment:{wrapText:true}});ws5['C'+r].t='s';
+  });
+  ws5['!cols']=[{wch:5},{wch:22},{wch:55}];ws5['!ref']='A1:C14';
+  XLSX.utils.book_append_sheet(wb,ws5,'Instructions');
+
+  var fn='Trainer_Backend_Template_'+new Date().toISOString().slice(0,10)+'.xlsx';
+  XLSX.writeFile(wb,fn);toast('Template downloaded: '+fn);
+}
+
+/* ── Upload ── */
+function onDrop(e){var f=e.dataTransfer.files[0];if(f)parseFile(f);}
+function onFP(inp){if(inp.files[0])parseFile(inp.files[0]);inp.value='';}
+function parseFile(file){
+  if(!file.name.match(/\.xlsx?$/i)){toast('Please upload an .xlsx file',true);return;}
+  var rdr=new FileReader();
+  rdr.onload=function(ev){
+    try{
+      var wb=XLSX.read(ev.target.result,{type:'array'});
+      var sn=wb.SheetNames;
+      var res={cohorts:[],skills:[],trainers:[],mappings:[],errors:[]};
+      function fs(name){var n=name.toLowerCase().replace(/[\s_-]/g,'');return sn.find(function(s){return s.toLowerCase().replace(/[\s_-]/g,'')=== n;});}
+      var cs=fs('cohorts');
+      if(cs){var rr=XLSX.utils.sheet_to_json(wb.Sheets[cs],{header:1,defval:''});
+        for(var i=2;i<rr.length;i++){var v=String(rr[i][1]||'').trim().toUpperCase();if(v&&v.length>1&&!/cohort/i.test(v)&&!/note/i.test(v))res.cohorts.push(v);}
+      }else res.errors.push('Sheet "Cohorts" not found');
+      var ss=fs('skills');
+      if(ss){var rr2=XLSX.utils.sheet_to_json(wb.Sheets[ss],{header:1,defval:''});
+        for(var i=2;i<rr2.length;i++){var v=String(rr2[i][1]||'').trim();if(v&&v.length>1&&!/skill/i.test(v)&&!/note/i.test(v))res.skills.push(v);}
+      }else res.errors.push('Sheet "Skills" not found');
+      var ts=fs('trainers');
+      if(ts){var rr3=XLSX.utils.sheet_to_json(wb.Sheets[ts],{header:1,defval:''});
+        for(var i=2;i<rr3.length;i++){
+          var id=String(rr3[i][1]||'').trim(),nm=String(rr3[i][2]||'').trim(),tp=String(rr3[i][3]||'').trim();
+          if(!id||!nm||!tp||/trainer id/i.test(id)||/rule/i.test(id))continue;
+          if(tp!=='Internal'&&tp!=='External'){res.errors.push('Row '+(i+1)+': invalid type "'+tp+'"');continue;}
+          res.trainers.push({id:id,name:nm,type:tp,desig:String(rr3[i][4]||'').trim(),role:String(rr3[i][5]||'').trim()});
+        }
+      }else res.errors.push('Sheet "Trainers" not found');
+      var ms=fs('cohortmappings')||fs('cohort_mappings');
+      if(ms){var rr4=XLSX.utils.sheet_to_json(wb.Sheets[ms],{header:1,defval:''});
+        for(var i=2;i<rr4.length;i++){
+          var co=String(rr4[i][1]||'').trim().toUpperCase(),ti=String(rr4[i][2]||'').trim();
+          if(!co||!ti||/cohort/i.test(co)||/note/i.test(co))continue;
+          res.mappings.push({cohort:co,trainerId:ti});
+        }
+      }else res.errors.push('Sheet "Cohort_Mappings" not found');
+      showUpRes(file.name,res);
+    }catch(err){toast('Error reading file: '+err.message,true);}
+  };
+  rdr.readAsArrayBuffer(file);
+}
+function showUpRes(fname,res){
+  var box=document.getElementById('up-res');
+  var hasD=res.cohorts.length||res.skills.length||res.trainers.length||res.mappings.length;
+  var ok=res.errors.length===0;
+  var badgeCls=ok?'badge-ok':hasD?'badge-warn':'badge-err';
+  var badgeTxt=ok?'Ready':'Partial';
+  var sheets=[{n:'Cohorts',c:res.cohorts.length},{n:'Skills',c:res.skills.length},{n:'Trainers',c:res.trainers.length},{n:'Mappings',c:res.mappings.length}];
+  var rows=sheets.map(function(s){return'<div class="ur-sheet-row"><span class="ur-sheet-name">'+s.n+'</span><span class="ur-sheet-count">'+s.c+' record'+(s.c!==1?'s':'')+' found</span><span class="badge '+(s.c>0?'badge-ok':'')+'">'+( s.c>0?'OK':'Empty')+'</span></div>';}).join('');
+  if(res.errors.length)rows+=res.errors.map(function(e){return'<div class="ur-sheet-row"><span style="font-size:12px;color:var(--red)">⚠ '+e+'</span></div>';}).join('');
+  var acts=hasD?'<button class="btn btn-success btn-sm" onclick="applyD(true)">Apply All (Replace)</button><button class="btn btn-primary btn-sm" onclick="applyD(false)">Merge (Keep + Add)</button>':'';
+  acts+='<button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'up-res\').style.display=\'none\'">Dismiss</button>';
+  box.innerHTML='<div class="ur-head"><span class="ur-filename">'+fname+'</span><span class="badge '+badgeCls+'">'+badgeTxt+'</span></div><div class="ur-body">'+rows+'</div><div class="ur-progress"><div class="ur-progress-fill" style="width:100%"></div></div><div class="ur-buttons">'+acts+'</div>';
+  box.style.display='block';
+  window._upRes=res;
+}
+function applyD(replace){
+  var res=window._upRes;if(!res)return;
+  if(replace){
+    if(res.cohorts.length)cohorts=res.cohorts.slice();
+    if(res.skills.length)skills=res.skills.slice();
+    if(res.trainers.length)trainers=res.trainers.slice();
+    if(res.mappings.length)mappings=res.mappings.slice();
+  }else{
+    res.cohorts.forEach(function(c){if(!cohorts.includes(c))cohorts.push(c);});
+    res.skills.forEach(function(s){if(!skills.map(function(x){return x.toLowerCase();}).includes(s.toLowerCase()))skills.push(s);});
+    res.trainers.forEach(function(t){if(!trainers.find(function(x){return x.id===t.id;}))trainers.push(t);});
+    res.mappings.forEach(function(m){if(!mappings.find(function(x){return x.cohort===m.cohort&&x.trainerId===m.trainerId;}))mappings.push(m);});
+  }
+  document.getElementById('up-res').style.display='none';
+  renderA();syncTrk();
+  if(sbClient)saveAdminToSB();
+  toast('Applied — '+cohorts.length+' cohorts, '+skills.length+' skills, '+trainers.length+' trainers');
+}
+
+/* ── Calendar ── */
+function initCal(){var n=new Date();cY=n.getFullYear();cM=n.getMonth();rCal();}
+function pM(){cM--;if(cM<0){cM=11;cY--;}rCal();}
+function nM(){cM++;if(cM>11){cM=0;cY++;}rCal();}
+var MONS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function rCal(){
+  document.getElementById('cal-month').textContent=MONS[cM]+' '+cY;
+  var g=document.getElementById('cgrid');g.innerHTML='';
+  ['Su','Mo','Tu','We','Th','Fr','Sa'].forEach(function(d){var e=document.createElement('div');e.className='cal-day-name';e.textContent=d;g.appendChild(e);});
+  var fd=new Date(cY,cM,1).getDay(),dim=new Date(cY,cM+1,0).getDate();
+  var today=new Date();today.setHours(0,0,0,0);
+  for(var i=0;i<fd;i++){var e=document.createElement('div');e.className='cal-day empty';g.appendChild(e);}
+  for(var d=1;d<=dim;d++){
+    (function(dd){
+      var ds=cY+'-'+String(cM+1).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
+      var dow=new Date(cY,cM,dd).getDay();
+      var e=document.createElement('div');e.className='cal-day';e.textContent=dd;
+      if(new Date(cY,cM,dd).getTime()===today.getTime())e.classList.add('today');
+      if(dow===0||dow===6)e.classList.add('weekend');
+      else{if(selD.includes(ds))e.classList.add('selected');e.onclick=function(){togD(ds,e);};}
+      g.appendChild(e);
+    })(d);
+  }
+}
+function togD(d,el){var i=selD.indexOf(d);if(i>=0){selD.splice(i,1);el.classList.remove('selected');}else{selD.push(d);el.classList.add('selected');}selD.sort();rDC();upPrev();}
+function remD(d){selD=selD.filter(function(x){return x!==d;});rDC();rCal();upPrev();}
+function fD(d){var p=d.split('-');var ms=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return p[2]+' '+ms[parseInt(p[1])-1]+' '+p[0];}
+function rDC(){
+  var c=document.getElementById('dchips'),l=document.getElementById('dlbl');
+  if(!selD.length){c.innerHTML='';l.textContent='No dates selected — click weekdays above';return;}
+  l.textContent=selD.length+' date'+(selD.length>1?'s':'')+' selected';
+  c.innerHTML=selD.map(function(d){return'<span class="date-chip">'+fD(d)+'<span class="date-chip-x" onclick="remD(\''+d+'\')">×</span></span>';}).join('');
+}
+function upPrev(){
+  var b=document.getElementById('prev-pill'),tid=document.getElementById('t-trn').value,ef=document.getElementById('t-ef').value;
+  if(selD.length&&tid&&ef){var t=trainers.find(function(x){return x.id===tid;});var tot=(parseFloat(ef)*selD.length).toFixed(1);b.style.display='block';b.innerHTML='<strong>'+selD.length+'</strong> entries will be created for <strong>'+(t?t.name:tid)+'</strong> — <strong>'+ef+' hrs × '+selD.length+' days = '+tot+' total hours</strong>';}
+  else b.style.display='none';
+}
+
+/* ── Tracker ── */
+function onCC(){rebTr(document.getElementById('t-coh').value,document.getElementById('t-typ').value);}
+function onTC(){rebTr(document.getElementById('t-coh').value,document.getElementById('t-typ').value);}
+function onMC(){document.getElementById('v-row').style.display=document.getElementById('t-mod').value==='Virtual'?'flex':'none';}
+function rebTr(coh,typ){
+  var sel=document.getElementById('t-trn'),pool=trainers;
+  if(coh){var mp=mappings.filter(function(m){return m.cohort===coh;}).map(function(m){return m.trainerId;});if(mp.length)pool=trainers.filter(function(t){return mp.includes(t.id);});}
+  if(typ)pool=pool.filter(function(t){return t.type===typ;});
+  sel.innerHTML='<option value="">Select trainer</option>'+pool.map(function(t){return'<option value="'+t.id+'">'+t.id+' — '+t.name+'</option>';}).join('');
+  upPrev();
+}
+function addEnt(){
+  var ids=['t-coh','t-skl','t-typ','t-trn','t-rol','t-mod','t-ar','t-ef'];
+  for(var i=0;i<ids.length;i++){if(!document.getElementById(ids[i]).value.trim()){alert('Please fill all required fields.');document.getElementById(ids[i]).focus();return;}}
+  if(!selD.length){alert('Please select at least one working date.');return;}
+  var ef=parseFloat(document.getElementById('t-ef').value);if(isNaN(ef)||ef<=0){alert('Enter valid effort hours.');return;}
+  var mod=document.getElementById('t-mod').value,tid=document.getElementById('t-trn').value;
+  var tObj=trainers.find(function(t){return t.id===tid;});
+  var vr=mod==='Virtual'?document.getElementById('t-vr').value.trim():'';
+  var coh=document.getElementById('t-coh').value,skl=document.getElementById('t-skl').value,typ=document.getElementById('t-typ').value,rol=document.getElementById('t-rol').value,ar=document.getElementById('t-ar').value;
+  var newRows=[];
+  selD.forEach(function(date){var row={cohort:coh,skill:skl,type:typ,trainerId:tid,trainerName:tObj?tObj.name:'',role:rol,mode:mod,virtReason:vr,area:ar,effort:ef,date:date};entries.push(row);newRows.push(row);});
+  if(sbClient)saveEntriesToSB(newRows);
+  toast(selD.length+' entr'+(selD.length>1?'ies':'y')+' added'+(sbClient?' & saved to DB':''));
+  rEnt();clrForm();
+}
+function clrForm(){
+  ['t-coh','t-skl','t-typ','t-trn','t-rol','t-mod','t-ar','t-ef','t-vr'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('v-row').style.display='none';selD=[];rDC();rCal();document.getElementById('prev-pill').style.display='none';
+}
+function clrAll(){if(!confirm('Remove all entries from view?'))return;entries=[];rEnt();}
+function delE(i){entries.splice(i,1);rEnt();}
+function rEnt(){
+  var tb=document.getElementById('ebody'),sr=document.getElementById('stats-row'),db=document.getElementById('dlbar');
+  if(!entries.length){tb.innerHTML='<tr><td colspan="13" style="text-align:center;padding:32px;color:var(--text3);font-size:13px">No entries yet. Fill the form above to get started.</td></tr>';sr.style.display='none';db.style.display='none';return;}
+  sr.style.display='grid';db.style.display='flex';
+  var tot=entries.reduce(function(s,e){return s+e.effort;},0);
+  document.getElementById('dlsum').innerHTML='<strong>'+entries.length+' entries</strong> · '+tot.toFixed(1)+' total hours';
+  tb.innerHTML=entries.map(function(e,i){
+    return'<tr><td style="color:var(--text3);font-size:11px">'+(i+1)+'</td><td><strong>'+e.cohort+'</strong></td><td>'+e.skill+'</td><td><span class="badge '+(e.type==='Internal'?'badge-int':'badge-ext')+'">'+e.type+'</span></td><td style="font-family:\'DM Mono\',monospace;font-size:11px">'+e.trainerId+'</td><td>'+e.trainerName+'</td><td>'+e.role+'</td><td><span class="badge '+(e.mode==='Virtual'?'badge-virt':'badge-inp')+'">'+e.mode+'</span></td><td style="font-size:11px;color:var(--text3)">'+(e.virtReason||'—')+'</td><td>'+e.area+'</td><td style="font-weight:600">'+e.effort+'</td><td>'+e.date+'</td><td><button class="btn btn-danger btn-sm" onclick="delE('+i+')" style="padding:3px 7px;font-size:11px">×</button></td></tr>';
+  }).join('');
+  var sv=function(v){return entries.filter(function(e){return e.area===v;}).reduce(function(s,e){return s+e.effort;},0).toFixed(1);};
+  document.getElementById('s-ent').textContent=entries.length;
+  document.getElementById('s-hrs').textContent=tot.toFixed(1);
+  document.getElementById('s-tr').textContent=sv('Training');
+  document.getElementById('s-ev').textContent=sv('Evaluation');
+  document.getElementById('s-me').textContent=sv('Mentor Connect');
+  document.getElementById('s-co').textContent=new Set(entries.map(function(e){return e.cohort;})).size;
+}
+function rReports(){
+  var rb=document.getElementById('rep-body');
+  if(!entries.length){rb.innerHTML='<tr><td colspan="12" style="text-align:center;padding:32px;color:var(--text3)">No data yet.</td></tr>';return;}
+  rb.innerHTML=entries.map(function(e,i){return'<tr><td style="color:var(--text3);font-size:11px">'+(i+1)+'</td><td><strong>'+e.cohort+'</strong></td><td>'+e.skill+'</td><td><span class="badge '+(e.type==='Internal'?'badge-int':'badge-ext')+'">'+e.type+'</span></td><td style="font-family:\'DM Mono\',monospace;font-size:11px">'+e.trainerId+'</td><td>'+e.trainerName+'</td><td>'+e.role+'</td><td><span class="badge '+(e.mode==='Virtual'?'badge-virt':'badge-inp')+'">'+e.mode+'</span></td><td style="font-size:11px;color:var(--text3)">'+(e.virtReason||'—')+'</td><td>'+e.area+'</td><td style="font-weight:600">'+e.effort+'</td><td>'+e.date+'</td></tr>';}).join('');
+}
+function showFilt(){
+  document.getElementById('fdl').style.display='block';
+  document.getElementById('dl-c').innerHTML='<option value="">All</option>'+[...new Set(entries.map(function(e){return e.cohort;}))].map(function(c){return'<option>'+c+'</option>';}).join('');
+  document.getElementById('dl-t').innerHTML='<option value="">All</option>'+[...new Set(entries.map(function(e){return e.trainerId;}))].map(function(tid){var t=trainers.find(function(x){return x.id===tid;});return'<option value="'+tid+'">'+tid+(t?' — '+t.name:'')+'</option>';}).join('');
+}
+function expXl(mode){
+  if(!entries.length){alert('No entries to export.');return;}
+  var data=entries,suf='All';
+  if(mode==='filt'){var fc=document.getElementById('dl-c').value,ft=document.getElementById('dl-t').value;if(fc){data=data.filter(function(e){return e.cohort===fc;});suf=fc;}if(ft){data=data.filter(function(e){return e.trainerId===ft;});suf+=(suf?'_':'')+ft;}if(!data.length){alert('No entries match.');return;}}
+  var hdrs=['Cohort Code','Skills','Mapped Trainer Type','Trainer ID','Trainer Name','Role','Mode of Connect','Reason for Virtual Connect','Area of Work','Effort in Hours','Date'];
+  var rows=data.map(function(e){return[e.cohort,e.skill,e.type,e.trainerId,e.trainerName,e.role,e.mode,e.virtReason,e.area,e.effort,e.date];});
+  var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([hdrs].concat(rows));
+  ws['!cols']=[14,18,20,16,20,14,16,28,22,14,12].map(function(w){return{wch:w};});
+  var rng=XLSX.utils.decode_range(ws['!ref']);
+  for(var C=rng.s.c;C<=rng.e.c;C++){var a=XLSX.utils.encode_cell({r:0,c:C});if(ws[a])ws[a].s={font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'2B5CE6'},patternType:'solid'},alignment:{horizontal:'center',wrapText:true}};}
+  for(var R=1;R<=rows.length;R++)for(var C=rng.s.c;C<=rng.e.c;C++){var a=XLSX.utils.encode_cell({r:R,c:C});if(!ws[a])ws[a]={v:'',t:'s'};ws[a].s={fill:{fgColor:{rgb:R%2===0?'F2F0EA':'FFFFFF'},patternType:'solid'},alignment:{vertical:'center'}};}
+  var s2=[['Summary'],[''],['Total Entries',data.length],['Total Hours',parseFloat(data.reduce(function(s,e){return s+e.effort;},0).toFixed(1))],['Training Hours',parseFloat(data.filter(function(e){return e.area==='Training';}).reduce(function(s,e){return s+e.effort;},0).toFixed(1))],['Evaluation Hours',parseFloat(data.filter(function(e){return e.area==='Evaluation';}).reduce(function(s,e){return s+e.effort;},0).toFixed(1))],['Mentor Connect Hours',parseFloat(data.filter(function(e){return e.area==='Mentor Connect';}).reduce(function(s,e){return s+e.effort;},0).toFixed(1))]];
+  var ws2=XLSX.utils.aoa_to_sheet(s2);ws2['!cols']=[{wch:24},{wch:16}];
+  XLSX.utils.book_append_sheet(wb,ws,'Trainer Hours');XLSX.utils.book_append_sheet(wb,ws2,'Summary');
+  XLSX.writeFile(wb,'Trainer_Hours_'+suf+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast('Downloaded');document.getElementById('fdl').style.display='none';
+}
+
+/* ── Admin ── */
+function renderA(){rCohC();rSklC();rTList();rMaps();syncAD();}
+function addCoh(){var v=document.getElementById('a-co').value.trim().toUpperCase();if(!v)return;if(cohorts.includes(v)){toast('Already exists',true);return;}cohorts.push(v);document.getElementById('a-co').value='';rCohC();syncTrk();syncAD();if(sbClient)saveAdminToSB();toast('Cohort added');}
+function remCoh(i){var c=cohorts[i];cohorts.splice(i,1);mappings=mappings.filter(function(m){return m.cohort!==c;});rCohC();rMaps();syncTrk();syncAD();}
+function rCohC(){document.getElementById('cchips').innerHTML=cohorts.length?cohorts.map(function(c,i){return'<span class="chip">'+c+'<span class="chip-x" onclick="remCoh('+i+')">×</span></span>';}).join(''):'<span style="font-size:13px;color:var(--text3)">No cohorts yet</span>';}
+function addSkl(){var v=document.getElementById('a-sk').value.trim();if(!v)return;if(skills.map(function(s){return s.toLowerCase();}).includes(v.toLowerCase())){toast('Already exists',true);return;}skills.push(v);document.getElementById('a-sk').value='';rSklC();syncTrk();if(sbClient)saveAdminToSB();toast('Skill added');}
+function remSkl(i){skills.splice(i,1);rSklC();syncTrk();}
+function rSklC(){document.getElementById('schips').innerHTML=skills.length?skills.map(function(s,i){return'<span class="chip">'+s+'<span class="chip-x" onclick="remSkl('+i+')">×</span></span>';}).join(''):'<span style="font-size:13px;color:var(--text3)">No skills yet</span>';}
+function addTrn(){
+  var id=document.getElementById('a-ti').value.trim(),nm=document.getElementById('a-tn').value.trim(),tp=document.getElementById('a-tt').value;
+  if(!id||!nm||!tp){alert('ID, Name and Type are required.');return;}
+  if(trainers.find(function(t){return t.id===id;})){toast('ID already exists',true);return;}
+  trainers.push({id:id,name:nm,type:tp,desig:document.getElementById('a-td').value.trim(),role:document.getElementById('a-tr').value});
+  ['a-ti','a-tn','a-td'].forEach(function(x){document.getElementById(x).value='';});document.getElementById('a-tt').value='';document.getElementById('a-tr').value='';
+  rTList();syncAD();syncTrk();if(sbClient)saveAdminToSB();toast('Trainer added');
+}
+function remTrn(i){var tid=trainers[i].id;trainers.splice(i,1);mappings=mappings.filter(function(m){return m.trainerId!==tid;});rTList();rMaps();syncAD();syncTrk();}
+function rTList(){
+  var el=document.getElementById('tlist');
+  if(!trainers.length){el.innerHTML='<div class="no-data">No trainers added yet.</div>';return;}
+  el.innerHTML=trainers.map(function(t,i){
+    var tc=mappings.filter(function(m){return m.trainerId===t.id;}).map(function(m){return m.cohort;});
+    var ini=t.name.split(' ').map(function(w){return w[0];}).join('').slice(0,2).toUpperCase();
+    return'<div class="trainer-card"><div class="trainer-avatar '+(t.type==='Internal'?'av-int':'av-ext')+'">'+ini+'</div><div class="trainer-info"><div class="trainer-name">'+t.name+' <span style="font-family:\'DM Mono\',monospace;font-size:11px;color:var(--text3)">'+t.id+'</span></div><div class="trainer-meta">'+(t.desig||'—')+(t.role?' · '+t.role:'')+'</div>'+( tc.length?'<div class="trainer-cohorts">'+tc.map(function(c){return'<span class="cohort-tag">'+c+'</span>';}).join('')+'</div>':'')+'</div><span class="badge '+(t.type==='Internal'?'badge-int':'badge-ext')+'">'+t.type+'</span><button class="btn btn-danger btn-sm" onclick="remTrn('+i+')">Remove</button></div>';
+  }).join('');
+}
+function addMap(){var co=document.getElementById('m-co').value,ti=document.getElementById('m-tr').value;if(!co||!ti){alert('Select both cohort and trainer.');return;}if(mappings.find(function(m){return m.cohort===co&&m.trainerId===ti;})){toast('Already mapped',true);return;}mappings.push({cohort:co,trainerId:ti});rMaps();rTList();if(sbClient)saveAdminToSB();toast('Mapped');}
+function remMap(i){mappings.splice(i,1);rMaps();rTList();}
+function rMaps(){
+  var el=document.getElementById('mlist');
+  if(!mappings.length){el.innerHTML='<div class="no-data">No mappings yet. Trainers will show for all cohorts.</div>';return;}
+  var byC={};mappings.forEach(function(m,i){if(!byC[m.cohort])byC[m.cohort]=[];byC[m.cohort].push({cohort:m.cohort,trainerId:m.trainerId,idx:i});});
+  el.innerHTML=Object.entries(byC).map(function(kv){var coh=kv[0],maps=kv[1];return'<div class="map-row"><span class="map-cohort-label">'+coh+'</span><div style="flex:1;display:flex;flex-wrap:wrap;gap:5px">'+maps.map(function(m){var t=trainers.find(function(x){return x.id===m.trainerId;});var ex=t&&t.type==='External';return'<span class="chip" style="background:'+(ex?'var(--amber-light)':'var(--accent-light)')+';border-color:'+(ex?'#FAD9A0':'var(--accent-mid)')+';color:'+(ex?'var(--amber)':'var(--accent)')+'">'+m.trainerId+(t?' ('+t.name.split(' ')[0]+')':'')+'<span class="chip-x" onclick="remMap('+m.idx+')">×</span></span>';}).join('')+'</div></div>';}).join('');
+}
+function syncTrk(){
+  var sk=document.getElementById('t-skl'),sv=sk.value;sk.innerHTML='<option value="">Select skill</option>'+skills.map(function(x){return'<option'+(x===sv?' selected':'')+'>'+x+'</option>';}).join('');
+  var tc=document.getElementById('t-coh'),cv=tc.value;tc.innerHTML='<option value="">Select cohort</option>'+cohorts.map(function(x){return'<option'+(x===cv?' selected':'')+'>'+x+'</option>';}).join('');
+}
+function syncAD(){
+  var mc=document.getElementById('m-co'),mv=mc.value;mc.innerHTML='<option value="">Select</option>'+cohorts.map(function(c){return'<option'+(c===mv?' selected':'')+'>'+c+'</option>';}).join('');
+  var mt=document.getElementById('m-tr'),mtv=mt.value;mt.innerHTML='<option value="">Select</option>'+trainers.map(function(t){return'<option value="'+t.id+'"'+(t.id===mtv?' selected':'')+'>'+t.id+' — '+t.name+'</option>';}).join('');
+}
+
+initCal();syncTrk();
+</script>
+</body>
+</html>
